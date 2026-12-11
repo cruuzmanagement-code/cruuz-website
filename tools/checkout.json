@@ -1,0 +1,17 @@
+{
+ "_mode": "sandbox",
+ "starter-operations-kit": "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_lBzDGI1rV5Q9CSNRIUkusP4hpPuBPcs0SE8HF1gNMxh/redirect",
+ "location-pitch-kit": "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_LiyOITKFr09LszpJXU5RuHDyHBl14lAgmQ9zm1mu7RY/redirect",
+ "location-prospect-tracker": "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_GOm3Xy3q0NVVUBjisGcUKRlrDFSociajLj6GL1VR5AX/redirect",
+ "profit-calculator": "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_yRyPma72WEJfWNYtnGzlLvgn3rbRDTzWam9LX2eo7Ow/redirect",
+ "startup-cost-calculator": "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_bCUUxUIHXiRgryrekRzEYFZttiMaafy34Pgyl0WJZi2/redirect",
+ "restock-log-book": "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_p3kykyRpSpRzw3P8SLdUXY7shnth8GkKQfnQx4LSxuZ/redirect",
+ "route-planner": "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_mlT9KADEgo1IOGRzc8HbzLkx1il3R69k6yqn131nfAH/redirect",
+ "maintenance-log": "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_K61UYUOeM2CpusfT7W17cg12R0avvl0EnmVfb3fEAAp/redirect",
+ "cash-collection-log": "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_hCCDTjhLE6LwguGvOkSFQQ1C2XPT4dMbCZwC10yzcH8/redirect",
+ "launch-bundle": "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_g0GYI8xEERbCav47irPr3Tm5HECpQ9GEnxk5y4f88Hh/redirect",
+ "operations-bundle": "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_6aZrhOe4pFdbHirIb8ObTH3zULLdaMsBooeVs2pMKaM/redirect",
+ "money-bundle": "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_6lv9WX8gR7Mh3gxhWvLlPbjb2u5IHqzgqX2w12HqLid/redirect",
+ "complete-collection": "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_gFiUHV2oOnZT87mVwP1u4msek77g4Cji0rC3K1xaxiN/redirect",
+ "free-sampler": "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_1AY3T3cBjG0zbfhRBOYttR4EODdxAFHbIXKZx1YjaVT/redirect"
+}
