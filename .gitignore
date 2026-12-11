@@ -144,3 +144,4 @@ vite.config.ts.timestamp-*
 
 # Cruuz oversized local video fallback
 assets/videos/salon-chat-agent-demo.mp4
+__pycache__/
