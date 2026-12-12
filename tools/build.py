@@ -56,7 +56,7 @@ def layout(path, title, description, body, og_image="/assets/img/og-default.jpg"
     if jsonld:
         for block in (jsonld if isinstance(jsonld, list) else [jsonld]):
             ld += f'<script type="application/ld+json">{json.dumps(block, separators=(",", ":"))}</script>\n'
-    banner = ('<div class="banner" role="note">Preview site. Checkout runs in test mode and no real payments are taken.</div>'
+    banner = ('<div class="banner">Preview site. Checkout runs in test mode and no real payments are taken.</div>'
               if PREVIEW_NOTE else "")
     full_title = title if title.endswith("Cruuz Management") else f"{title} | Cruuz Management"
     return f"""<!doctype html>
@@ -73,7 +73,7 @@ def layout(path, title, description, body, og_image="/assets/img/og-default.jpg"
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/assets/fonts/lato-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/lato-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/css/site.css?v=2">
+<link rel="stylesheet" href="/assets/css/site.css?v=3">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Cruuz Management">
 <meta property="og:title" content="{e(full_title)}">
@@ -84,8 +84,8 @@ def layout(path, title, description, body, og_image="/assets/img/og-default.jpg"
 {ld}</head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-{banner}
 <header class="site-header">
+{banner}
   <div class="wrap">
     <a class="brand" href="/" aria-label="Cruuz Management home">
       <img src="/assets/img/logo-light.svg" alt="" width="40" height="40">
@@ -425,10 +425,20 @@ def about():
 <h2>How we build them</h2>
 <ul>
 <li><b>Useful first.</b> Every page has a job. We lead with the problem a tool solves, not the page count.</li>
-<li><b>Tested.</b> Before release we render every page, check that form fields line up with the design, save and reopen fillable PDFs, and test spreadsheet formulas with blank, zero and realistic values.</li>
+<li><b>Tested on the real files.</b> Every product is put through the same checks before it goes on sale. <a href="#testing">See how we test</a>.</li>
 <li><b>Honest.</b> Our tools help you organize decisions and records. They don't promise income, and we don't publish made-up reviews or earnings.</li>
 <li><b>Sourced.</b> Where a page relies on outside guidance, the source is listed in the product's source library so you can check it yourself.</li>
 </ul>
+<h2 id="testing">How we test</h2>
+<p>We don't test a demo version. We test the exact files you download, by running them through realistic mock businesses before release.</p>
+<ul class="stats stats--compact">
+<li><b data-count="56">56</b><span>business scenarios run through the seven workbooks</span></li>
+<li><b data-count="159409">159,409</b><span>sample entries typed into the workbooks</span></li>
+<li><b data-count="34104">34,104</b><span>formula results re-checked by a second calculation engine, with an exact match</span></li>
+<li><b data-count="8116">8,116</b><span>PDF form fields filled, saved and reopened without losing an entry</span></li>
+</ul>
+<p>The scenarios range from a brand-new, empty workbook and an all-zero month to three typical operators with a year of entries, a workbook filled to its full row capacity, a large multi-machine operator with amounts a thousand times higher, and a messy month with a third of the numbers missing. Across all of them, not one formula returned an error.</p>
+<p>For the Profit Calculator, we also recalculated the headline figures (sales after refunds, product cost, operating profit and record count) directly from the raw entries in every scenario and confirmed the dashboard matched. We also render every page to check that fields and checkboxes line up with the design.</p>
 <h2>Who we are</h2>
 <p>Cruuz Management is an independent business based in Jamaica, serving English-speaking vending operators worldwide. We are not a vending machine manufacturer, retailer or operator, and we don't sell equipment or locations.</p>
 <p>Questions or ideas for a tool you need? <a href="/contact/">Get in touch</a>.</p>

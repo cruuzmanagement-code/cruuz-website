@@ -219,3 +219,7 @@ p{margin:0 0 var(--s3)}
 .ai-start{align-items:start}.ai-center{align-items:center}.jc-center{justify-content:center}
 .fs-15{font-size:1.5rem}.fs-125{font-size:1.25rem}.fw400{font-weight:400}.fw700{font-weight:700}.r16{border-radius:16px}
 .bundle+.bundle{margin-top:24px}
+.stats--compact{grid-template-columns:repeat(2,1fr);margin:24px 0}
+.stats--compact li{padding:20px}
+.prose .stats--compact{padding:0}
+.prose .stats--compact li{margin:0}
