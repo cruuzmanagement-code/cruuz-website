@@ -19,7 +19,11 @@ Plain settings are in `wrangler.toml`. Secrets (Cloudflare dashboard → Workers
 Zoho sign-in is stored in the `polar-zoho-sync` KV namespace after opening `/zoho/connect` once.
 
 ## Going live
-Set `POLAR_MODE = "production"`, replace `PRODUCT_MAP` with the production Polar product ids, create the production webhook (events `order.paid`, `order.refunded`) and put its secret in `POLAR_WEBHOOK_SECRET`.
+Set `POLAR_MODE = "production"`, replace `PRODUCT_MAP` with the production Polar product ids, create the production webhook (events `order.paid`, `order.updated`, `order.refunded`) and put its secret in `POLAR_WEBHOOK_SECRET`.
 
 ## Tests
 `node test/run.mjs <orders.json>` (sale, fee, refund, partial refund, duplicates, signature) and `node test/oauth.mjs` (Zoho sign-in flow).
+
+## Notes from the first live sandbox test (2026-12-12)
+* Polar signs with the full `whsec_…` secret; the worker accepts both key styles.
+* Polar fills in its fee a moment after payment, so the endpoint also listens to `order.updated`; the fee is booked once (marker `fee:<order id>` in KV).

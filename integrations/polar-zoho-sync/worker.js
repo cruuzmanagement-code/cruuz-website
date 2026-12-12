@@ -42,11 +42,19 @@ export async function verifyPolarSignature(headers, body, secret, nowSec = Math.
   const id = headers.get('webhook-id'), ts = headers.get('webhook-timestamp'), sigs = headers.get('webhook-signature');
   if (!id || !ts || !sigs || !secret) return false;
   if (Math.abs(nowSec - Number(ts)) > 300) return false;
-  // Polar signs with the UTF-8 bytes of the secret shown in its dashboard.
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${id}.${ts}.${body}`));
-  const expected = btoa(String.fromCharCode(...new Uint8Array(mac)));
-  return sigs.split(' ').some((s) => s.startsWith('v1,') && timingSafeEqual(s.slice(3), expected));
+  secret = secret.trim();
+  // Polar's SDK signs with the UTF-8 bytes of the secret as shown; plain Standard Webhooks
+  // uses the base64-decoded part after "whsec_". Accept either.
+  const keys = [new TextEncoder().encode(secret)];
+  if (secret.startsWith('whsec_')) { try { keys.push(Uint8Array.from(atob(secret.slice(6)), (c) => c.charCodeAt(0))); } catch {} }
+  const given = sigs.split(' ').filter((s) => s.startsWith('v1,')).map((s) => s.slice(3));
+  for (const raw of keys) {
+    const key = await crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${id}.${ts}.${body}`));
+    const expected = btoa(String.fromCharCode(...new Uint8Array(mac)));
+    if (given.some((g) => timingSafeEqual(g, expected))) return true;
+  }
+  return false;
 }
 function timingSafeEqual(a, b) {
   if (a.length !== b.length) return false;
@@ -59,6 +67,8 @@ export async function handleEvent(event, env, zoho, fx = usdToJmd) {
   const order = event?.data;
   if (!order?.id) return { skipped: 'no order' };
   if (event.type === 'order.paid') return recordSale(order, env, zoho, fx);
+  // Polar often fills in its fee a moment after payment, in an order.updated event.
+  if (event.type === 'order.updated' && order.paid) return recordSale(order, env, zoho, fx);
   if (event.type === 'order.refunded') return recordRefund(order, env, zoho, fx);
   return { skipped: event.type };
 }
@@ -81,7 +91,10 @@ async function recordSale(order, env, zoho, fx) {
   const ref = `polar:${order.id}`;
   const existing = await zoho.get('/invoices', { reference_number: ref });
   const dup = (existing.invoices || []).find((i) => i.reference_number === ref);
-  if (dup) return { skipped: 'already recorded', invoice_id: dup.invoice_id };
+  if (dup) {
+    const expense_id = await recordFee(order, env, zoho, fx);
+    return expense_id ? { recorded: 'fee', invoice_id: dup.invoice_id, expense_id } : { skipped: 'already recorded', invoice_id: dup.invoice_id };
+  }
 
   const rate = await fx();
   const date = day(order.created_at);
@@ -111,19 +124,28 @@ async function recordSale(order, env, zoho, fx) {
     invoices: [{ invoice_id: invoice.invoice_id, amount_applied: invoice.total }],
     description: `Polar order ${order.invoice_number || order.id}`,
   });
-  let expense_id = null;
-  if (order.platform_fee_amount) {
-    const exp = await zoho.post('/expenses', {
-      account_id: c.feeAccount,
-      paid_through_account_id: c.polarBalance,
-      date,
-      amount: money((order.platform_fee_amount / 100) * rate),
-      reference_number: ref,
-      description: `Polar fee US$${usd(order.platform_fee_amount)} on order ${order.invoice_number || order.id}`.slice(0, 100),
-    });
-    expense_id = exp.expense?.expense_id;
-  }
+  const expense_id = await recordFee(order, env, zoho, async () => rate);
   return { recorded: 'sale', invoice_id: invoice.invoice_id, total_jmd: invoice.total, expense_id };
+}
+
+// Fee expense, once per order (marker kept in KV because the Zoho sign-in cannot read expenses).
+async function recordFee(order, env, zoho, fx) {
+  const c = cfg(env);
+  if (!order.platform_fee_amount) return null;
+  const key = `fee:${order.id}`;
+  if (env.SYNC_KV && (await env.SYNC_KV.get(key))) return null;
+  const rate = await fx();
+  const exp = await zoho.post('/expenses', {
+    account_id: c.feeAccount,
+    paid_through_account_id: c.polarBalance,
+    date: day(order.created_at),
+    amount: money((order.platform_fee_amount / 100) * rate),
+    reference_number: `polar:${order.id}`,
+    description: `Polar fee US$${usd(order.platform_fee_amount)} on order ${order.invoice_number || order.id}`.slice(0, 100),
+  });
+  const id = exp.expense?.expense_id || 'done';
+  if (env.SYNC_KV) await env.SYNC_KV.put(key, id);
+  return id;
 }
 
 async function recordRefund(order, env, zoho, fx) {

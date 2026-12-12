@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { handleEvent, verifyPolarSignature } from '../worker.js';
 import { createHmac } from 'node:crypto';
 
-const env = { ZOHO_CUSTOMER_ID: 'CUST', ZOHO_POLAR_BALANCE_ACCOUNT_ID: 'BAL', ZOHO_FEE_ACCOUNT_ID: 'FEE', POLAR_MODE: 'sandbox',
+const kvStore = new Map();
+const env = { SYNC_KV: { get: async (k) => kvStore.get(k) ?? null, put: async (k, v) => kvStore.set(k, v) }, ZOHO_CUSTOMER_ID: 'CUST', ZOHO_POLAR_BALANCE_ACCOUNT_ID: 'BAL', ZOHO_FEE_ACCOUNT_ID: 'FEE', POLAR_MODE: 'sandbox',
   PRODUCT_MAP: JSON.stringify({ '70d2c610-628a-49cb-849f-45435ebc6e7f': 'ITEM_KIT' }) };
 const orders = JSON.parse(readFileSync(process.argv[2])).items;
 const paidOrder = orders.find((o) => o.net_amount === 2900);
@@ -76,6 +77,23 @@ let n = 0; const ok = (m) => console.log('PASS', ++n, m);
   assert.equal(await verifyPolarSignature(h('v1,' + sig), body + ' ', secret, 1765500010), false);
   assert.equal(await verifyPolarSignature(h('v1,' + sig), body, secret, 1765509999), false);
   assert.equal(await verifyPolarSignature(h('v1,' + sig), body, 'wrong', 1765500010), false);
-  ok('signature: valid accepted, tampered body / stale timestamp / wrong secret rejected');
+  const ws = 'whsec_' + Buffer.from('k3y-bytes-0123456789').toString('base64');
+  const sig2 = createHmac('sha256', Buffer.from('k3y-bytes-0123456789')).update(`${id}.${ts}.${body}`).digest('base64');
+  assert.equal(await verifyPolarSignature(h('v1,' + sig2), body, ws, 1765500010), true);
+  const sig3 = createHmac('sha256', Buffer.from(ws, 'utf8')).update(`${id}.${ts}.${body}`).digest('base64');
+  assert.equal(await verifyPolarSignature(h('v1,' + sig3), body, ws + '\n', 1765500010), true);
+  ok('signature: valid accepted (both key styles, stray whitespace), tampered body / stale timestamp / wrong secret rejected');
+}
+// 8. fee arrives later in order.updated -> recorded once
+{ kvStore.clear(); const z = mockZoho();
+  const late = { ...paidOrder, id: 'late1', platform_fee_amount: 0, paid: true };
+  await handleEvent({ type: 'order.paid', data: late }, env, z, fx);
+  assert.ok(!z.db.calls.some((c) => c[1] === '/expenses'));
+  const r = await handleEvent({ type: 'order.updated', data: { ...late, platform_fee_amount: 395 } }, env, z, fx);
+  assert.equal(r.recorded, 'fee');
+  await handleEvent({ type: 'order.updated', data: { ...late, platform_fee_amount: 395 } }, env, z, fx);
+  assert.equal(z.db.calls.filter((c) => c[1] === '/expenses').length, 1); assert.equal(z.db.invoices.length, 1);
+  assert.equal((await handleEvent({ type: 'order.updated', data: { ...late, id: 'unpaid', paid: false } }, env, z, fx)).skipped, 'order.updated');
+  ok('fee filled in later by order.updated is booked once; unpaid updates ignored');
 }
 console.log(`${n} checks passed`);
