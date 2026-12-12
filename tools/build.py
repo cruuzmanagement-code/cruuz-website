@@ -15,7 +15,7 @@ _cf = os.path.join(ROOT, "tools", "checkout.json")
 if os.path.exists(_cf):
     CHECKOUT = json.load(open(_cf))
 PREVIEW_NOTE = CHECKOUT.get("_mode") == "sandbox"
-EMAIL = "hello@cruuzmanagement.com"
+EMAIL = "info@cruuzmanagement.com"
 SOCIAL = [("Facebook", "https://www.facebook.com/share/19KiCjYfx2/", '<path d="M14 8h3V4h-3c-2.8 0-5 2.2-5 5v2H7v4h2v7h4v-7h3l1-4h-4V9c0-.6.4-1 1-1z" fill="currentColor"/>'),
           ("Instagram", "https://www.instagram.com/cruuz.management/", '<rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.3" fill="currentColor"/>'),
           ("TikTok", "https://www.tiktok.com/@cruuz.management", '<path d="M16 3c.4 2.4 1.9 4 4.5 4.2v3.4c-1.7 0-3.2-.5-4.5-1.4V15a6 6 0 1 1-6-6h.5v3.5H10A2.5 2.5 0 1 0 12.5 15V3z" fill="currentColor"/>')]
