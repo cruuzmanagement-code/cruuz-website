@@ -7,16 +7,24 @@
 // Free orders (US$0) are skipped. Every record carries the Polar order id in its
 // reference, which is also how repeat deliveries are detected and ignored.
 
+import { onOrder, sendDue, unsubscribe, zohoMailer } from './nurture.js';
+
 const FX_SOURCES = [
   async () => { const r = await fetch('https://open.er-api.com/v6/latest/USD'); const j = await r.json(); return j?.rates?.JMD; },
   async () => { const r = await fetch('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json'); const j = await r.json(); return j?.usd?.jmd; },
 ];
 
 export default {
+  // Hourly: send any tips emails that are due.
+  async scheduled(controller, env, ctx) {
+    const zoho = makeZoho(env);
+    ctx.waitUntil(sendDue(env, zohoMailer(env, zoho.accessToken), env.WORKER_ORIGIN || 'https://polar-zoho-sync.cruuzmanagement.workers.dev').then((r) => console.log('tips', JSON.stringify(r))));
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/') return new Response('Cruuz Management store sync is running.');
     if (request.method === 'GET' && url.pathname === '/zoho/connect') return zohoConnect(url, env);
+    if (request.method === 'GET' && url.pathname === '/unsubscribe') return unsubscribe(url, env);
     if (request.method === 'GET' && url.pathname === '/zoho/callback') return zohoCallback(url, env);
     if (request.method === 'GET' && url.pathname === '/status') return Response.json({ zoho_connected: !!(await refreshToken(env)), mode: env.POLAR_MODE });
     if (request.method !== 'POST' || url.pathname !== '/polar/webhook') return new Response('Not found', { status: 404 });
@@ -66,7 +74,11 @@ function timingSafeEqual(a, b) {
 export async function handleEvent(event, env, zoho, fx = usdToJmd) {
   const order = event?.data;
   if (!order?.id) return { skipped: 'no order' };
-  if (event.type === 'order.paid') return recordSale(order, env, zoho, fx);
+  if (event.type === 'order.paid') {
+    const tips = await onOrder(order, env).catch((e) => { console.error('tips opt-in failed', e?.message); return null; });
+    const r = await recordSale(order, env, zoho, fx);
+    return tips ? { ...r, tips } : r;
+  }
   // Polar often fills in its fee a moment after payment, in an order.updated event.
   if (event.type === 'order.updated' && order.paid) return recordSale(order, env, zoho, fx);
   if (event.type === 'order.refunded') return recordRefund(order, env, zoho, fx);
@@ -200,14 +212,14 @@ export async function usdToJmd() {
 
 // ---------- Zoho sign-in (one time) ----------
 // Scopes are limited to what the sync writes and reads.
-const ZOHO_SCOPES = 'ZohoBooks.invoices.CREATE,ZohoBooks.invoices.READ,ZohoBooks.invoices.UPDATE,ZohoBooks.customerpayments.CREATE,ZohoBooks.expenses.CREATE,ZohoBooks.creditnotes.CREATE,ZohoBooks.creditnotes.READ,ZohoBooks.settings.READ';
+const ZOHO_SCOPES = 'ZohoBooks.invoices.CREATE,ZohoBooks.invoices.READ,ZohoBooks.invoices.UPDATE,ZohoBooks.customerpayments.CREATE,ZohoBooks.expenses.CREATE,ZohoBooks.creditnotes.CREATE,ZohoBooks.creditnotes.READ,ZohoBooks.settings.READ,ZohoMail.messages.CREATE,ZohoMail.accounts.READ';
 const page = (title, msg, status = 200) => new Response(`<!doctype html><meta name=viewport content="width=device-width"><title>${title}</title><body style="font-family:system-ui;max-width:560px;margin:15vh auto;padding:0 20px"><h1>${title}</h1><p>${msg}</p>`, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 async function refreshToken(env) {
   if (env.ZOHO_REFRESH_TOKEN) return env.ZOHO_REFRESH_TOKEN;
   return env.SYNC_KV ? (await env.SYNC_KV.get('zoho_refresh_token')) : null;
 }
 async function zohoConnect(url, env) {
-  if (await refreshToken(env)) return page('Already connected', 'Zoho Books is already connected. Nothing to do.');
+  if (!url.searchParams.has('reconnect') && (await refreshToken(env))) return page('Already connected', 'Zoho is already connected. Nothing to do.');
   const state = crypto.randomUUID();
   await env.SYNC_KV.put('oauth_state:' + state, '1', { expirationTtl: 600 });
   const q = new URLSearchParams({ scope: ZOHO_SCOPES, client_id: env.ZOHO_CLIENT_ID, response_type: 'code', access_type: 'offline', prompt: 'consent', redirect_uri: `${url.origin}/zoho/callback`, state });
@@ -230,7 +242,7 @@ async function zohoCallback(url, env) {
   await env.SYNC_KV.put('zoho_refresh_token', j.refresh_token);
   await env.SYNC_KV.put('zoho_accounts_server', server);
   await env.SYNC_KV.put('zoho_api_domain', api);
-  return page('Zoho Books connected', 'Store sales will now be recorded in Zoho Books automatically. You can close this tab.');
+  return page('Zoho Books connected', 'Store sales will be recorded in Zoho Books, and tips emails can be sent from your Zoho Mail. You can close this tab.');
 }
 
 // ---------- Zoho Books client ----------
@@ -239,15 +251,15 @@ export function makeZoho(env) {
   const kv = (k) => (env.SYNC_KV ? env.SYNC_KV.get(k) : null);
   async function apiBase() { return `https://${(await kv('zoho_api_domain')) || env.ZOHO_API_DOMAIN || 'www.zohoapis.com'}/books/v3`; }
   async function token() {
-    if (tokenCache && Date.now() < tokenCache.exp) return tokenCache.value;
     const rt = await refreshToken(env);
     if (!rt) throw new Error('Zoho Books is not connected yet');
+    if (tokenCache && tokenCache.rt === rt && Date.now() < tokenCache.exp) return tokenCache.value;
     const server = (await kv('zoho_accounts_server')) || `https://${env.ZOHO_ACCOUNTS_DOMAIN || 'accounts.zoho.com'}`;
     const body = new URLSearchParams({ refresh_token: rt, client_id: env.ZOHO_CLIENT_ID, client_secret: env.ZOHO_CLIENT_SECRET, grant_type: 'refresh_token' });
     const r = await fetch(`${server}/oauth/v2/token`, { method: 'POST', body });
     const j = await r.json();
     if (!j.access_token) throw new Error('Zoho token refresh failed: ' + (j.error || r.status));
-    tokenCache = { value: j.access_token, exp: Date.now() + ((j.expires_in || 3600) - 300) * 1000 };
+    tokenCache = { rt, value: j.access_token, exp: Date.now() + ((j.expires_in || 3600) - 300) * 1000 };
     return tokenCache.value;
   }
   async function call(method, path, params, body) {
@@ -261,5 +273,5 @@ export function makeZoho(env) {
     if (!r.ok || (j.code !== undefined && j.code !== 0)) throw new Error(`Zoho ${method} ${path}: ${j.message || r.status}`);
     return j;
   }
-  return { get: (p, q) => call('GET', p, q), post: (p, b) => call('POST', p, null, b) };
+  return { get: (p, q) => call('GET', p, q), post: (p, b) => call('POST', p, null, b), accessToken: token };
 }

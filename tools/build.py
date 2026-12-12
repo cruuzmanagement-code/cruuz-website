@@ -542,6 +542,7 @@ def legal_pages():
 <p>Contact us within <b>14 days</b> of purchase. We'll first try to fix the problem or send a corrected file. If we can't, we'll refund you in full.</p>
 <h2>How to ask</h2>
 <p>Email <a href="mailto:{EMAIL}">{EMAIL}</a> with the email address used at checkout, the product name and a short description of the problem (a screenshot helps). Approved refunds are issued through Polar to your original payment method. Your bank may take 5 to 10 business days to show it.</p>
+<p>In rare cases, Polar may issue a refund directly to prevent a payment dispute or chargeback.</p>
 <h2>Your legal rights</h2>
 <p>This policy doesn't affect any rights you have under the consumer laws of your country.</p>""")
 
@@ -577,11 +578,11 @@ def legal_pages():
 <ul>
 <li>To deliver your products, answer questions and handle refunds.</li>
 <li>To keep business and tax records as required by law.</li>
-<li>To send you product updates or offers only if you opt in. You can unsubscribe at any time.</li>
+<li>To send you practical vending business tips, and occasionally an offer, only if you tick the optional tips box at checkout or when getting the free sampler. The series is a few emails over about ten days, sent from {EMAIL}. Every email has a one-click unsubscribe link.</li>
 </ul>
 <p>We don't sell your personal information.</p>
 <h2>Who we share it with</h2>
-<p>Service providers that help us run the business: Polar (payments and delivery), Cloudflare (website hosting and analytics), our email provider and our accounting software. Each processes data only to provide its service to us.</p>
+<p>Service providers that help us run the business: Polar (payments and delivery), Cloudflare (website hosting, analytics and the small service that records orders and sends opted-in tips emails), Zoho (business email and accounting). Each processes data only to provide its service to us.</p>
 <h2>How long we keep it</h2>
 <p>Order records are kept for as long as tax and accounting rules require (usually up to 7 years). Support emails are kept for up to 3 years after our last contact with you.</p>
 <h2>Your choices and rights</h2>
