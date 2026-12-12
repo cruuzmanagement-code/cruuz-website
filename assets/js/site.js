@@ -36,4 +36,21 @@
       });
     });
   }
+  // Count-up numbers (respects reduced motion; final values are already in the HTML)
+  var nums=document.querySelectorAll('[data-count]');
+  var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(nums.length&&!reduce&&'IntersectionObserver' in window){
+    var fmt=function(n){return n.toLocaleString('en-US')};
+    var run=function(el){
+      var target=+el.dataset.count, dur=1400, t0=null;
+      el.setAttribute('aria-label',fmt(target));
+      var step=function(t){ if(!t0)t0=t; var p=Math.min((t-t0)/dur,1), e=1-Math.pow(1-p,3);
+        el.textContent=fmt(Math.round(target*e)); if(p<1)requestAnimationFrame(step); };
+      el.textContent='0'; requestAnimationFrame(step);
+    };
+    var io=new IntersectionObserver(function(entries){
+      entries.forEach(function(en){ if(en.isIntersecting){ run(en.target); io.unobserve(en.target);} });
+    },{threshold:0.4});
+    nums.forEach(function(n){ io.observe(n); });
+  }
 })();

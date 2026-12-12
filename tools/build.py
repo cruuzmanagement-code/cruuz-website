@@ -73,7 +73,7 @@ def layout(path, title, description, body, og_image="/assets/img/og-default.jpg"
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/assets/fonts/lato-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/lato-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/css/site.css?v=1">
+<link rel="stylesheet" href="/assets/css/site.css?v=2">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Cruuz Management">
 <meta property="og:title" content="{e(full_title)}">
@@ -110,7 +110,7 @@ def layout(path, title, description, body, og_image="/assets/img/og-default.jpg"
           <img src="/assets/img/logo-dark.svg" alt="" width="40" height="40">
           <span class="brand-text"><b>CRUUZ</b><span>MANAGEMENT</span></span>
         </a>
-        <p style="margin-top:16px;max-width:30em">Practical guides, calculators and trackers for vending machine owners. Simplify. Systemize. Scale.</p>
+        <p class="mt16 mw30">Practical guides, calculators and trackers for vending machine owners. Simplify. Systemize. Scale.</p>
       </div>
       <div><h2>Shop</h2><ul>
         <li><a href="/shop/">All products</a></li><li><a href="/bundles/">Bundles</a></li>
@@ -128,7 +128,7 @@ def layout(path, title, description, body, og_image="/assets/img/og-default.jpg"
     </div>
   </div>
 </footer>
-<script src="/assets/js/site.js?v=1" defer></script>
+<script src="/assets/js/site.js?v=2" defer></script>
 </body>
 </html>
 """
@@ -196,10 +196,10 @@ def home():
   <div class="wrap">
     <h2 id="stats-h" class="sr-only">The collection at a glance</h2>
     <ul class="stats">
-      <li><b>9</b><span>focused products for vending operators</span></li>
-      <li><b>{TOTAL_PAGES}</b><span>worksheet pages, printable and fillable</span></li>
-      <li><b>{TOTAL_FIELDS:,}</b><span>fillable form fields to type into</span></li>
-      <li><b>{TOTAL_XLSX}</b><span>Excel workbooks with live dashboards</span></li>
+      <li><b data-count="9">9</b><span>focused products for vending operators</span></li>
+      <li><b data-count="{TOTAL_PAGES}">{TOTAL_PAGES}</b><span>worksheet pages, printable and fillable</span></li>
+      <li><b data-count="{TOTAL_FIELDS}">{TOTAL_FIELDS:,}</b><span>fillable form fields to type into</span></li>
+      <li><b data-count="{TOTAL_XLSX}">{TOTAL_XLSX}</b><span>Excel workbooks with live dashboards</span></li>
     </ul>
   </div>
 </section>
@@ -209,9 +209,9 @@ def home():
     <div class="section-head"><span class="eyebrow">Who it's for</span><h2 id="who-h">Built for the two moments that matter most</h2></div>
     <div class="grid grid--2">
       <div class="feature"><div class="icon">{ICON['book']}</div><h3>You're starting out</h3><p>Estimate what it really costs to start, compare machines, find and pitch your first locations, and launch with a plan instead of guesswork.</p>
-        <p style="margin-top:16px"><a href="/bundles/#launch-bundle">See the Launch Bundle</a></p></div>
+        <p class="mt16"><a href="/bundles/#launch-bundle">See the Launch Bundle</a></p></div>
       <div class="feature"><div class="icon">{ICON['grid']}</div><h3>You're already operating</h3><p>Organize restocking, routes, maintenance and cash collection, and see what each machine and product actually earns after every cost.</p>
-        <p style="margin-top:16px"><a href="/bundles/#operations-bundle">See the Operations Bundle</a></p></div>
+        <p class="mt16"><a href="/bundles/#operations-bundle">See the Operations Bundle</a></p></div>
     </div>
   </div>
 </section>
@@ -220,7 +220,7 @@ def home():
   <div class="wrap">
     <div class="section-head"><span class="eyebrow">Shop</span><h2 id="shop-h">Pick the tool for the job</h2><p class="lead">Every product includes a printable PDF and a fillable PDF. Most also include an Excel workbook.</p></div>
     <div class="grid grid--3">{cards}</div>
-    <p style="margin-top:32px"><a class="btn btn--ghost" href="/shop/">View all 9 products</a></p>
+    <p class="mt32"><a class="btn btn--ghost" href="/shop/">View all 9 products</a></p>
   </div>
 </section>
 
@@ -277,7 +277,7 @@ def shop():
   <div class="filters" role="group" aria-label="Filter products by category">{buttons}</div>
   <p id="filter-status" class="sr-only" aria-live="polite"></p>
   <div class="grid grid--3">{cards}</div>
-  <div class="cta" style="margin-top:64px"><div><h2>Need more than one?</h2><p>Bundles save up to {max(round(100 - b['price'] * 100 / bundle_value(b)) for b in BUNDLES)}% compared with buying separately.</p></div>
+  <div class="cta mt64"><div><h2>Need more than one?</h2><p>Bundles save up to {max(round(100 - b['price'] * 100 / bundle_value(b)) for b in BUNDLES)}% compared with buying separately.</p></div>
   <a class="btn btn--light" href="/bundles/">Compare bundles</a></div>
 </div></section>"""
     items = [{"@type": "ListItem", "position": i + 1, "url": f"{SITE}/products/{p['slug']}/", "name": p["name"]} for i, p in enumerate(PRODUCTS)]
@@ -315,9 +315,9 @@ def product(p):
       <div class="badges"><span class="tag">{e(p['category'])}</span>{'<span class="tag tag--ink">Flagship</span>' if p.get('flagship') else ''}</div>
       <h1>{e(p['name'])}</h1>
       <p class="lead">{e(p['tagline'])}</p>
-      <p class="price">{money(p['price'])} <span class="small muted" style="font-weight:400">USD, one-time</span></p>
+      <p class="price">{money(p['price'])} <span class="small muted fw400">USD, one-time</span></p>
       {buy_button(p['slug'], 'Buy now and download')}
-      <p class="small muted" style="margin-top:12px">Secure checkout by Polar. Instant download, no account needed.</p>
+      <p class="small muted mt12">Secure checkout by Polar. Instant download, no account needed.</p>
       <dl class="specs">
         <dt>Pages</dt><dd>{p['pages']} pages in each PDF edition</dd>
         <dt>Fillable fields</dt><dd>{p['fields']:,}</dd>
@@ -330,9 +330,9 @@ def product(p):
   </div>
 </div>
 <section class="section section--white" aria-labelledby="why-h"><div class="wrap">
-  <div class="grid grid--2" style="align-items:start">
+  <div class="grid grid--2 ai-start">
     <div><span class="eyebrow">Why it helps</span><h2 id="why-h">The problem it solves</h2><p class="lead">{e(p['problem'])}</p></div>
-    <div><h2 style="font-size:1.5rem">What's inside</h2><ul class="checklist">{includes}</ul></div>
+    <div><h2 class="fs-15">What's inside</h2><ul class="checklist">{includes}</ul></div>
   </div>
 </div></section>
 <section class="section" aria-labelledby="pv-h"><div class="wrap">
@@ -342,15 +342,15 @@ def product(p):
 {f'''<section class="section section--white" aria-labelledby="pl-h"><div class="wrap"><div class="section-head"><h2 id="pl-h">Every page in this product</h2></div><ol class="page-list">{page_list}</ol></div></section>''' if page_list else ''}
 <section class="section" aria-labelledby="comp-h"><div class="wrap">
   <div class="grid grid--2">
-    <div><h2 id="comp-h" style="font-size:1.5rem">Compatibility</h2>
+    <div><h2 id="comp-h" class="fs-15">Compatibility</h2>
       <ul class="checklist">
         <li>Fillable PDF: Adobe Acrobat Reader (free) on Windows or Mac is recommended. Browser and phone PDF viewers may not save form entries.</li>
         <li>Printable PDF: any printer, US Letter at actual size, or scale to fit A4.</li>
         {'<li>Workbook: Microsoft Excel. It can also be uploaded to Google Sheets; check charts after converting.</li>' if p['xlsx'] else ''}
         <li>Use one currency throughout. Amounts are not tied to any country.</li>
       </ul></div>
-    <div class="note"><h2 style="font-size:1.25rem">Good to know</h2><p>This is a planning and recordkeeping tool, not legal, tax, accounting or financial advice. Results depend on your own locations, prices and costs. Check local requirements before you buy equipment or sign agreements.</p>
-      <p style="margin:0"><a href="/faq/">Read the FAQ</a> or <a href="/legal/refunds/">see our refund policy</a>.</p></div>
+    <div class="note"><h2 class="fs-125">Good to know</h2><p>This is a planning and recordkeeping tool, not legal, tax, accounting or financial advice. Results depend on your own locations, prices and costs. Check local requirements before you buy equipment or sign agreements.</p>
+      <p class="m0"><a href="/faq/">Read the FAQ</a> or <a href="/legal/refunds/">see our refund policy</a>.</p></div>
   </div>
 </div></section>
 <section class="section section--white" aria-labelledby="rel-h"><div class="wrap">
@@ -378,9 +378,9 @@ def bundles():
         val = bundle_value(b)
         items = "".join(f'<li><a href="/products/{s}/">{e(by_slug(s)["name"])}</a> <span class="small">({money(by_slug(s)["price"])})</span></li>' for s in b["items"])
         pages = sum(by_slug(s)["pages"] for s in b["items"])
-        blocks += f"""<article id="{b['slug']}" class="bundle{' bundle--featured' if b.get('featured') else ''}" style="margin-bottom:24px">
+        blocks += f"""<article id="{b['slug']}" class="bundle{' bundle--featured' if b.get('featured') else ''} mb24">
   <div>{'<span class="tag tag--ink">Best value</span>' if b.get('featured') else ''}
-    <h2 style="margin-top:8px">{e(b['name'])}</h2><p class="muted">{e(b['tagline'])}</p>
+    <h2 class="mt8">{e(b['name'])}</h2><p class="muted">{e(b['tagline'])}</p>
     <p class="small"><b>{len(b['items'])} products</b> &middot; {pages} pages per PDF edition</p>
     <ul>{items}</ul></div>
   <div class="buy"><span class="price">{money(b['price'])}<s>{money(val)}</s></span>
@@ -403,12 +403,12 @@ def free():
            else '<span class="btn" role="link" aria-disabled="true">Free sampler opening soon</span>')
     body = f"""<section class="page-head"><div class="wrap"><span class="eyebrow">Free resource</span><h1>Free vending business sampler</h1>
 <p class="lead">Try real pages from the collection before you buy. Print them, fill them in, and see if the format works for you.</p></div></section>
-<section class="section"><div class="wrap"><div class="grid grid--2" style="align-items:center">
-  <div><img src="/assets/img/products/startup-cost-calculator/mockup.webp" alt="Sample pages from the Startup Cost Calculator" width="1200" height="900" loading="lazy" style="border-radius:16px"></div>
+<section class="section"><div class="wrap"><div class="grid grid--2 ai-center">
+  <div><img src="/assets/img/products/startup-cost-calculator/mockup.webp" alt="Sample pages from the Startup Cost Calculator" width="1200" height="900" loading="lazy" class="r16"></div>
   <div><h2>What's in the sampler</h2>
   <ul class="checklist"><li>One-time startup cost worksheet</li><li>Location go or no-go decision sheet</li><li>Machine monthly profit snapshot</li><li>Par level planner for restocking</li></ul>
   {btn}
-  <p class="small muted" style="margin-top:12px">Checkout is $0. We ask for your email so we can send the download link. We'll only email you about your download unless you choose to hear more.</p></div>
+  <p class="small muted mt12">Checkout is $0. We ask for your email so we can send the download link. We'll only email you about your download unless you choose to hear more.</p></div>
 </div></div></section>"""
     write("/free/", layout("/free/", "Free vending business sampler",
                            "Download free sample pages from the Cruuz Management vending business collection: startup costs, location decision, profit snapshot and par levels.",
@@ -459,19 +459,19 @@ def faq():
         {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]}
     body = f"""<section class="page-head"><div class="wrap"><span class="eyebrow">FAQ</span><h1>Frequently asked questions</h1>
 <p class="lead">Can't find your answer? <a href="/contact/">Contact us</a>.</p></div></section>
-<section class="section"><div class="wrap faq" style="max-width:820px">{items}</div></section>"""
+<section class="section"><div class="wrap faq mw820">{items}</div></section>"""
     write("/faq/", layout("/faq/", "FAQ", "Answers about downloads, file formats, software, printing, licensing, refunds and payment.", body, current="/faq/", jsonld=ld))
 
 
 def contact():
     body = f"""<section class="page-head"><div class="wrap"><span class="eyebrow">Contact</span><h1>We're here to help</h1>
 <p class="lead">For order help, file problems or product questions, email us and we'll reply within two business days.</p></div></section>
-<section class="section"><div class="wrap"><div class="grid grid--2" style="align-items:start">
-  <div class="feature"><h2 style="font-size:1.5rem">Email</h2>
-    <p><a href="mailto:{EMAIL}" style="font-size:1.25rem;font-weight:700">{EMAIL}</a></p>
+<section class="section"><div class="wrap"><div class="grid grid--2 ai-start">
+  <div class="feature"><h2 class="fs-15">Email</h2>
+    <p><a href="mailto:{EMAIL}" class="fs-125 fw700">{EMAIL}</a></p>
     <p>For an order, please include the email address you used at checkout and the product name. Never send card details by email.</p></div>
-  <div class="feature"><h2 style="font-size:1.5rem">Quick help</h2>
-    <ul class="checklist" style="margin:0">
+  <div class="feature"><h2 class="fs-15">Quick help</h2>
+    <ul class="checklist m0">
       <li><a href="/faq/">How do I download my files?</a></li>
       <li><a href="/faq/">Which software opens the fillable PDF?</a></li>
       <li><a href="/legal/refunds/">Refund policy</a></li>
@@ -482,7 +482,7 @@ def contact():
 
 
 def legal(slug, title, desc, inner):
-    body = f"""<section class="page-head"><div class="wrap"><span class="eyebrow">Legal</span><h1>{e(title)}</h1><p class="muted" style="margin:0">Last updated {UPDATED}</p></div></section>
+    body = f"""<section class="page-head"><div class="wrap"><span class="eyebrow">Legal</span><h1>{e(title)}</h1><p class="muted m0">Last updated {UPDATED}</p></div></section>
 <section class="section section--white"><div class="wrap prose">{inner}</div></section>"""
     write(f"/legal/{slug}/", layout(f"/legal/{slug}/", title, desc, body))
 
@@ -579,10 +579,10 @@ def legal_pages():
 
 
 def not_found():
-    body = """<section class="section"><div class="wrap center" style="text-align:center;max-width:640px">
+    body = """<section class="section"><div class="wrap center narrow-center">
 <span class="eyebrow">Error 404</span><h1>We couldn't find that page</h1>
 <p class="lead center">The page may have moved. Try the shop or head back home.</p>
-<div class="btn-row" style="justify-content:center"><a class="btn" href="/shop/">Browse the shop</a><a class="btn btn--ghost" href="/">Home</a></div></div></section>"""
+<div class="btn-row jc-center"><a class="btn" href="/shop/">Browse the shop</a><a class="btn btn--ghost" href="/">Home</a></div></div></section>"""
     content = layout("/404.html", "Page not found", "Page not found.", body, noindex=True)
     with open(os.path.join(ROOT, "404.html"), "w") as f:
         f.write(content)
