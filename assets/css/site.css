@@ -223,3 +223,8 @@ p{margin:0 0 var(--s3)}
 .stats--compact li{padding:20px}
 .prose .stats--compact{padding:0}
 .prose .stats--compact li{margin:0}
+.social{list-style:none;display:flex;gap:8px;padding:0;margin:16px 0 0}
+.social a{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;border:1px solid #2a3d50;color:#fff}
+.social a:hover{background:#2a3d50}
+.social--light a{border-color:var(--border);color:var(--ink);background:#fff}
+.social--light a:hover{background:var(--mint)}

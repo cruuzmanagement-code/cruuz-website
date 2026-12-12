@@ -16,6 +16,15 @@ if os.path.exists(_cf):
     CHECKOUT = json.load(open(_cf))
 PREVIEW_NOTE = CHECKOUT.get("_mode") == "sandbox"
 EMAIL = "hello@cruuzmanagement.com"
+SOCIAL = [("Facebook", "https://www.facebook.com/share/19KiCjYfx2/", '<path d="M14 8h3V4h-3c-2.8 0-5 2.2-5 5v2H7v4h2v7h4v-7h3l1-4h-4V9c0-.6.4-1 1-1z" fill="currentColor"/>'),
+          ("Instagram", "https://www.instagram.com/cruuz.management/", '<rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.3" fill="currentColor"/>'),
+          ("TikTok", "https://www.tiktok.com/@cruuz.management", '<path d="M16 3c.4 2.4 1.9 4 4.5 4.2v3.4c-1.7 0-3.2-.5-4.5-1.4V15a6 6 0 1 1-6-6h.5v3.5H10A2.5 2.5 0 1 0 12.5 15V3z" fill="currentColor"/>')]
+PORTAL = "https://sandbox.polar.sh/cruuz-management/portal" if CHECKOUT.get("_mode") == "sandbox" else "https://polar.sh/cruuz-management/portal"
+
+
+def social_links(cls="social"):
+    return f'<ul class="{cls}" aria-label="Cruuz Management on social media">' + "".join(
+        f'<li><a href="{u}" rel="noopener me" aria-label="{n}"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">{p}</svg></a></li>' for n, u, p in SOCIAL) + "</ul>"
 UPDATED = "11 December 2026"
 YEAR = 2026
 e = html.escape
@@ -73,7 +82,7 @@ def layout(path, title, description, body, og_image="/assets/img/og-default.jpg"
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/assets/fonts/lato-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/lato-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/css/site.css?v=3">
+<link rel="stylesheet" href="/assets/css/site.css?v=4">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Cruuz Management">
 <meta property="og:title" content="{e(full_title)}">
@@ -111,6 +120,7 @@ def layout(path, title, description, body, og_image="/assets/img/og-default.jpg"
           <span class="brand-text"><b>CRUUZ</b><span>MANAGEMENT</span></span>
         </a>
         <p class="mt16 mw30">Practical guides, calculators and trackers for vending machine owners. Simplify. Systemize. Scale.</p>
+        {social_links()}
       </div>
       <div><h2>Shop</h2><ul>
         <li><a href="/shop/">All products</a></li><li><a href="/bundles/">Bundles</a></li>
@@ -160,7 +170,7 @@ def product_card(p, heading="h3"):
 
 ORG_LD = {"@context": "https://schema.org", "@type": "Organization", "name": "Cruuz Management",
           "url": SITE, "logo": SITE + "/assets/img/logo-light.svg", "email": EMAIL,
-          "slogan": "Simplify. Systemize. Scale."}
+          "slogan": "Simplify. Systemize. Scale.", "sameAs": [u for _, u, _ in SOCIAL]}
 
 TOTAL_PAGES = sum(p["pages"] for p in PRODUCTS)
 TOTAL_FIELDS = sum(p["fields"] for p in PRODUCTS)
@@ -449,6 +459,7 @@ def about():
 
 FAQ = [
  ("How do I get my files?", "Right after payment you'll see a download page, and Polar emails you a receipt with a link to your downloads. Save the files to your computer so you always have a copy."),
+ ("I lost my download. How do I get it again?", "Open the order portal linked on our Contact page and sign in with the email you used at checkout. You can download your files again at any time."),
  ("Do I need an account?", "No. You only need an email address at checkout so we can send your receipt and download link."),
  ("What software do I need?", "For the fillable PDF, use Adobe Acrobat Reader (free) on Windows or Mac. Browser and phone viewers may not save your entries. The printable PDF works with any printer. Workbooks are made for Microsoft Excel and can be uploaded to Google Sheets, where you should check charts after converting."),
  ("What's the difference between the printable and fillable PDFs?", "They have the same pages. The printable edition is for writing by hand. The fillable edition has text fields and checkboxes you can type into and save."),
@@ -485,9 +496,11 @@ def contact():
       <li><a href="/faq/">How do I download my files?</a></li>
       <li><a href="/faq/">Which software opens the fillable PDF?</a></li>
       <li><a href="/legal/refunds/">Refund policy</a></li>
-      <li>Lost your download link? Search your inbox for the receipt from Polar, or email us.</li>
+      <li>Lost your download? <a href="{PORTAL}" rel="noopener">Open your order portal</a> and sign in with your checkout email, or search your inbox for the Polar receipt.</li>
     </ul></div>
-</div></div></section>"""
+</div>
+  <div class="feature mt32"><h2 class="fs-15">Follow along</h2><p>Free vending tips, product demos and updates.</p>{social_links("social social--light")}</div>
+</div></section>"""
     write("/contact/", layout("/contact/", "Contact", "Contact Cruuz Management for order help, file problems or product questions.", body, current="/contact/"))
 
 
