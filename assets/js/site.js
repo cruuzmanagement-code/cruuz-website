@@ -42,9 +42,11 @@
   if(nums.length&&!reduce&&'IntersectionObserver' in window){
     var fmt=function(n){return n.toLocaleString('en-US')};
     var run=function(el){
-      var target=+el.dataset.count, dur=1400, t0=null;
+      // Keep the number changing at least 24 times a second: small values count linearly
+      // and quickly; large ones ease out but keep some speed to the end, so they never stall.
+      var target=+el.dataset.count, small=target<112, dur=small?Math.min(1400,target*1000/30):1400, t0=null;
       el.setAttribute('aria-label',fmt(target));
-      var step=function(t){ if(!t0)t0=t; var p=Math.min((t-t0)/dur,1), e=1-Math.pow(1-p,3);
+      var step=function(t){ if(!t0)t0=t; var p=Math.min((t-t0)/dur,1), e=small?p:0.7*(1-Math.pow(1-p,3))+0.3*p;
         el.textContent=fmt(Math.round(target*e)); if(p<1)requestAnimationFrame(step); };
       el.textContent='0'; requestAnimationFrame(step);
     };

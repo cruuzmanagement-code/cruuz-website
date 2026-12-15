@@ -83,14 +83,24 @@ def layout(path, title, description, body, og_image="/assets/img/og-default.jpg"
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/assets/fonts/lato-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/lato-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/css/site.css?v=4">
+<link rel="stylesheet" href="/assets/css/site.css?v=5">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Cruuz Management">
 <meta property="og:title" content="{e(full_title)}">
 <meta property="og:description" content="{e(description)}">
 <meta property="og:url" content="{canonical}">
 <meta property="og:image" content="{SITE}{og_image}">
+<meta property="og:locale" content="en_US">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{e(full_title)}: preview of Cruuz Management vending business tools">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{e(full_title)}">
+<meta name="twitter:description" content="{e(description)}">
+<meta name="twitter:image" content="{SITE}{og_image}">
+<meta name="twitter:image:alt" content="{e(full_title)}: preview of Cruuz Management vending business tools">
+<meta name="color-scheme" content="light">
+<meta name="format-detection" content="telephone=no">
 {ld}</head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -139,7 +149,7 @@ def layout(path, title, description, body, og_image="/assets/img/og-default.jpg"
     </div>
   </div>
 </footer>
-<script src="/assets/js/site.js?v=2" defer></script>
+<script src="/assets/js/site.js?v=3" defer></script>
 </body>
 </html>
 """
