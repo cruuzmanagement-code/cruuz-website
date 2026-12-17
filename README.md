@@ -66,3 +66,7 @@ New public submissions are saved as unapproved rows and will not display until a
 ## Video Hosting Note
 
 The demo section embeds the auto repair and salon demos from YouTube using responsive iframe embeds.
+
+## Comment-to-sampler bot
+
+`comment-bot/` is a separate Cloudflare Worker (not part of the static site). It DMs the free sampler link to people who comment "SAMPLER" on Instagram and Facebook, and replies with the link on YouTube. Setup steps: [comment-bot/SETUP.md](comment-bot/SETUP.md).

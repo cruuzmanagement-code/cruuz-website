@@ -1,0 +1,42 @@
+# Cruuz comment-to-sampler bot.
+# Secrets (add in Cloudflare > Workers > cruuz-comment-bot > Settings > Variables and Secrets,
+# as type "Secret"; never commit them):
+#   ADMIN_KEY             any long random password; protects the status and connect pages
+#   META_APP_SECRET       Meta app > App settings > Basic > App secret
+#   META_VERIFY_TOKEN     any random word; paste the same value into Meta's webhook setup
+#   YOUTUBE_CLIENT_SECRET Google Cloud > Credentials > your OAuth client > Client secret
+# See SETUP.md for the full walkthrough.
+name = "cruuz-comment-bot"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+# Keep values you edit in the Cloudflare dashboard when redeploying.
+keep_vars = true
+
+# Check YouTube for new comments every 10 minutes.
+[triggers]
+crons = ["*/10 * * * *"]
+
+# Remembers which comments already got a reply, so nobody gets two.
+[[kv_namespaces]]
+binding = "BOT_STATE"
+id = "c03032af80fd4b26bd7432b11a074ad9"
+
+[vars]
+# Words that trigger a reply. Comma-separated, any case. Matched as whole words.
+KEYWORDS = "sampler"
+SAMPLER_URL = "https://cruuzmanagement.com/free"
+# {url} is replaced with SAMPLER_URL.
+DM_TEXT = "Here's your free Cruuz sampler: {url}\n\nThanks for watching. Reply here if you have any questions."
+# Public reply left under the comment after the DM goes out on Instagram/Facebook. Leave empty to skip.
+META_PUBLIC_REPLY_TEXT = "Sent you a DM with the link 📩"
+# Public reply on YouTube, where DMs don't exist.
+YOUTUBE_REPLY_TEXT = "Here's your free sampler: {url}"
+# Meta app id (App settings > Basic). Not secret.
+META_APP_ID = ""
+# Google OAuth client id (Google Cloud > Credentials). Not secret.
+YOUTUBE_CLIENT_ID = ""
+# Optional: if you manage several Facebook Pages, the id of the Cruuz Page.
+META_PAGE_ID = ""
+GRAPH_API_VERSION = "v23.0"
+# Set to "true" to log what the bot would do without sending anything.
+DRY_RUN = "false"
