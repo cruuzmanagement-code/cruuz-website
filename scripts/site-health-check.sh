@@ -45,6 +45,36 @@ for entry in "${PAGES[@]}"; do
   fi
 done
 
+# Checkout switch (only once the /buy/ redirects are live on this site)
+status_json=$(curl -s --max-time 20 -w '\n%{http_code}' "$BASE/buy/_status")
+status_code=$(tail -n1 <<<"$status_json"); status_json=$(sed '$d' <<<"$status_json")
+if [ "$status_code" = "404" ]; then
+  echo "SKIP checkout switch (/buy/_status not deployed yet)"
+elif [ "$status_code" != "200" ]; then
+  FAILURES+=("Checkout status page /buy/_status returned HTTP $status_code")
+else
+  active=$(jq -r '.active // empty' <<<"$status_json" 2>/dev/null)
+  active_links=$(jq -r --arg p "$active" '.links[$p] // 0' <<<"$status_json" 2>/dev/null)
+  if [ -z "$active" ] || [ "${active_links:-0}" -lt 1 ]; then
+    FAILURES+=("Checkout switch is set to \"${active:-nothing}\" but it has no checkout links ($status_json)")
+  else
+    echo "OK   checkout switch (active: $active, $active_links links)"
+    headers=$(curl -s -o /dev/null -D - --max-time 20 "$BASE/buy/profit-calculator")
+    location=$(grep -i '^location:' <<<"$headers" | tr -d '\r' | cut -d' ' -f2-)
+    provider=$(grep -i '^x-checkout-provider:' <<<"$headers" | tr -d '\r' | cut -d' ' -f2-)
+    if [ -z "$location" ]; then
+      FAILURES+=("/buy/profit-calculator did not redirect to a checkout (provider: $active)")
+    else
+      checkout_code=$(curl -s -o /dev/null -L --max-time 30 -w '%{http_code}' "$location")
+      if [ "$checkout_code" != "200" ]; then
+        FAILURES+=("${provider:-$active} checkout page returned HTTP $checkout_code ($location). If ${provider:-$active} is down, flip the \"provider\" key in the cruuz-checkout-switch KV namespace to the backup.")
+      else
+        echo "OK   /buy/profit-calculator -> ${provider:-$active} checkout loads"
+      fi
+    fi
+  fi
+fi
+
 # www should land on the main domain
 www=$(curl -s -o /dev/null -L --max-time 20 -w '%{http_code} %{url_effective}' "https://www.$HOST/")
 if [[ "$www" != "200 https://$HOST/" ]]; then
