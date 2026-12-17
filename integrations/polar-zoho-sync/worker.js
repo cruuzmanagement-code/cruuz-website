@@ -1,6 +1,7 @@
-// Polar -> Zoho Books sale sync (Cloudflare Worker, no dependencies).
+// Polar / Whop -> Zoho Books sale sync (Cloudflare Worker, no dependencies).
 //
-// Polar sends a signed webhook for each order. This worker records it in Zoho Books:
+// Polar (main checkout) and Whop (backup checkout, see whop.js) send a signed webhook for
+// each order. This worker records it in Zoho Books:
 //   order.paid      -> invoice (one line per product, JMD at the day's USD rate)
 //                      + payment into "Polar Balance" + expense for the Polar fee
 //   order.refunded  -> credit note + refund out of "Polar Balance"
@@ -8,6 +9,7 @@
 // reference, which is also how repeat deliveries are detected and ignored.
 
 import { onOrder, sendDue, unsubscribe, zohoMailer } from './nurture.js';
+import { handleWhopEvent } from './whop.js';
 
 const FX_SOURCES = [
   async () => { const r = await fetch('https://open.er-api.com/v6/latest/USD'); const j = await r.json(); return j?.rates?.JMD; },
@@ -26,33 +28,38 @@ export default {
     if (request.method === 'GET' && url.pathname === '/zoho/connect') return zohoConnect(url, env);
     if (request.method === 'GET' && url.pathname === '/unsubscribe') return unsubscribe(url, env);
     if (request.method === 'GET' && url.pathname === '/zoho/callback') return zohoCallback(url, env);
-    if (request.method === 'GET' && url.pathname === '/status') return Response.json({ zoho_connected: !!(await refreshToken(env)), mode: env.POLAR_MODE });
-    if (request.method !== 'POST' || url.pathname !== '/polar/webhook') return new Response('Not found', { status: 404 });
+    if (request.method === 'GET' && url.pathname === '/status') return Response.json({ zoho_connected: !!(await refreshToken(env)), mode: env.POLAR_MODE, whop: env.WHOP_WEBHOOK_SECRET ? (env.WHOP_MODE || 'production') : 'not set up' });
+    const hooks = {
+      '/polar/webhook': { secret: env.POLAR_WEBHOOK_SECRET, handle: handleEvent },
+      '/whop/webhook': { secret: env.WHOP_WEBHOOK_SECRET, handle: handleWhopEvent },
+    };
+    const hook = hooks[url.pathname];
+    if (request.method !== 'POST' || !hook) return new Response('Not found', { status: 404 });
 
     const body = await request.text();
-    if (!(await verifyPolarSignature(request.headers, body, env.POLAR_WEBHOOK_SECRET))) {
+    if (!(await verifyPolarSignature(request.headers, body, hook.secret))) {
       return new Response('Invalid signature', { status: 403 });
     }
     const event = JSON.parse(body);
     try {
-      const result = await handleEvent(event, env, makeZoho(env));
+      const result = await hook.handle(event, env, makeZoho(env));
       return Response.json(result);
     } catch (err) {
-      // A non-2xx makes Polar retry the delivery later.
-      console.error('sync failed', event?.type, event?.data?.id, err?.stack || String(err));
+      // A non-2xx makes Polar or Whop retry the delivery later.
+      console.error('sync failed', url.pathname, event?.type, event?.data?.id, err?.stack || String(err));
       return new Response('Sync failed: ' + (err?.message || err), { status: 500 });
     }
   },
 };
 
-// ---------- Polar signature (Standard Webhooks) ----------
+// ---------- Webhook signature (Standard Webhooks; Polar and Whop both use it) ----------
 export async function verifyPolarSignature(headers, body, secret, nowSec = Math.floor(Date.now() / 1000)) {
   const id = headers.get('webhook-id'), ts = headers.get('webhook-timestamp'), sigs = headers.get('webhook-signature');
   if (!id || !ts || !sigs || !secret) return false;
   if (Math.abs(nowSec - Number(ts)) > 300) return false;
   secret = secret.trim();
-  // Polar's SDK signs with the UTF-8 bytes of the secret as shown; plain Standard Webhooks
-  // uses the base64-decoded part after "whsec_". Accept either.
+  // Polar's SDK and Whop (ws_ secrets) sign with the UTF-8 bytes of the secret as shown;
+  // plain Standard Webhooks uses the base64-decoded part after "whsec_". Accept either.
   const keys = [new TextEncoder().encode(secret)];
   if (secret.startsWith('whsec_')) { try { keys.push(Uint8Array.from(atob(secret.slice(6)), (c) => c.charCodeAt(0))); } catch {} }
   const given = sigs.split(' ').filter((s) => s.startsWith('v1,')).map((s) => s.slice(3));
@@ -85,26 +92,41 @@ export async function handleEvent(event, env, zoho, fx = usdToJmd) {
   return { skipped: event.type };
 }
 
-const cfg = (env) => ({
-  customerId: env.ZOHO_CUSTOMER_ID,
-  polarBalance: env.ZOHO_POLAR_BALANCE_ACCOUNT_ID,
-  feeAccount: env.ZOHO_FEE_ACCOUNT_ID,
-  productMap: JSON.parse(env.PRODUCT_MAP || '{}'), // Polar product id -> Zoho item id
-  mode: env.POLAR_MODE || 'production',
-});
+// Per-provider settings. Orders passed in are Polar-shaped (whop.js converts Whop payments).
+const PROVIDER_CFG = {
+  polar: (env) => ({
+    label: 'Polar',
+    balance: env.ZOHO_POLAR_BALANCE_ACCOUNT_ID,
+    feeAccount: env.ZOHO_FEE_ACCOUNT_ID,
+    productMap: JSON.parse(env.PRODUCT_MAP || '{}'), // Polar product id -> Zoho item id
+    mode: env.POLAR_MODE || 'production',
+  }),
+  whop: (env) => ({
+    label: 'Whop',
+    balance: env.ZOHO_WHOP_BALANCE_ACCOUNT_ID,
+    feeAccount: env.ZOHO_WHOP_FEE_ACCOUNT_ID || env.ZOHO_FEE_ACCOUNT_ID,
+    productMap: JSON.parse(env.WHOP_PRODUCT_MAP || '{}'), // Whop product id -> Zoho item id
+    mode: env.WHOP_MODE || 'production',
+  }),
+};
+const cfg = (env, provider = 'polar') => {
+  const c = { customerId: env.ZOHO_CUSTOMER_ID, key: provider, ...PROVIDER_CFG[provider](env) };
+  if (!c.balance) throw new Error(`Zoho balance account for ${c.label} is not set`);
+  return c;
+};
 const money = (n) => Math.round(n * 100) / 100;
 const usd = (cents) => (cents / 100).toFixed(2);
 const day = (iso) => (iso || new Date().toISOString()).slice(0, 10);
 
-async function recordSale(order, env, zoho, fx) {
-  const c = cfg(env);
-  const net = order.net_amount ?? order.subtotal_amount ?? 0; // excludes tax collected by Polar
+export async function recordSale(order, env, zoho, fx, provider = 'polar') {
+  const c = cfg(env, provider);
+  const net = order.net_amount ?? order.subtotal_amount ?? 0; // excludes tax collected by the provider
   if (!net) return { skipped: 'free order' };
-  const ref = `polar:${order.id}`;
+  const ref = `${c.key}:${order.id}`;
   const existing = await zoho.get('/invoices', { reference_number: ref });
   const dup = (existing.invoices || []).find((i) => i.reference_number === ref);
   if (dup) {
-    const expense_id = await recordFee(order, env, zoho, fx);
+    const expense_id = await recordFee(order, env, zoho, fx, provider);
     return expense_id ? { recorded: 'fee', invoice_id: dup.invoice_id, expense_id } : { skipped: 'already recorded', invoice_id: dup.invoice_id };
   }
 
@@ -122,46 +144,46 @@ async function recordSale(order, env, zoho, fx) {
     date,
     reference_number: ref,
     line_items: [line],
-    notes: `Polar ${c.mode} order ${order.invoice_number || order.id}. Net US$${usd(net)}, tax collected and remitted by Polar US$${usd(order.tax_amount || 0)}. Rate ${rate} JMD per USD.`,
+    notes: `${c.label} ${c.mode} order ${order.invoice_number || order.id}. Net US$${usd(net)}, tax collected and remitted by ${c.label} US$${usd(order.tax_amount || 0)}. Rate ${rate} JMD per USD.`,
   });
   const invoice = inv.invoice;
   await zoho.post(`/invoices/${invoice.invoice_id}/status/sent`, {});
   await zoho.post('/customerpayments', {
     customer_id: c.customerId,
-    payment_mode: 'Polar',
+    payment_mode: c.label,
     amount: invoice.total,
     date,
     reference_number: ref,
-    account_id: c.polarBalance,
+    account_id: c.balance,
     invoices: [{ invoice_id: invoice.invoice_id, amount_applied: invoice.total }],
-    description: `Polar order ${order.invoice_number || order.id}`,
+    description: `${c.label} order ${order.invoice_number || order.id}`,
   });
-  const expense_id = await recordFee(order, env, zoho, async () => rate);
+  const expense_id = await recordFee(order, env, zoho, async () => rate, provider);
   return { recorded: 'sale', invoice_id: invoice.invoice_id, total_jmd: invoice.total, expense_id };
 }
 
 // Fee expense, once per order (marker kept in KV because the Zoho sign-in cannot read expenses).
-async function recordFee(order, env, zoho, fx) {
-  const c = cfg(env);
+async function recordFee(order, env, zoho, fx, provider = 'polar') {
+  const c = cfg(env, provider);
   if (!order.platform_fee_amount) return null;
   const key = `fee:${order.id}`;
   if (env.SYNC_KV && (await env.SYNC_KV.get(key))) return null;
   const rate = await fx();
   const exp = await zoho.post('/expenses', {
     account_id: c.feeAccount,
-    paid_through_account_id: c.polarBalance,
+    paid_through_account_id: c.balance,
     date: day(order.created_at),
     amount: money((order.platform_fee_amount / 100) * rate),
-    reference_number: `polar:${order.id}`,
-    description: `Polar fee US$${usd(order.platform_fee_amount)} on order ${order.invoice_number || order.id}`.slice(0, 100),
+    reference_number: `${c.key}:${order.id}`,
+    description: `${c.label} fee US$${usd(order.platform_fee_amount)} on order ${order.invoice_number || order.id}`.slice(0, 100),
   });
   const id = exp.expense?.expense_id || 'done';
   if (env.SYNC_KV) await env.SYNC_KV.put(key, id);
   return id;
 }
 
-async function recordRefund(order, env, zoho, fx) {
-  const c = cfg(env);
+export async function recordRefund(order, env, zoho, fx, provider = 'polar') {
+  const c = cfg(env, provider);
   const refundedCents = order.refunded_amount || 0;
   if (!refundedCents) return { skipped: 'nothing refunded' };
   // One credit note per refund total, so a repeat delivery or a later partial refund
@@ -186,16 +208,16 @@ async function recordRefund(order, env, zoho, fx) {
     date,
     reference_number: `${prefix}${refundedCents}`,
     line_items: [line],
-    notes: `Refund on Polar ${c.mode} order ${order.invoice_number || order.id}. Polar keeps its original fee.`,
+    notes: `Refund on ${c.label} ${c.mode} order ${order.invoice_number || order.id}. ${c.label} keeps its original fee.`,
   });
   const note = cn.creditnote;
   await zoho.post(`/creditnotes/${note.creditnote_id}/refunds`, {
     date,
-    refund_mode: 'Polar',
+    refund_mode: c.label,
     amount: note.total,
-    from_account_id: c.polarBalance,
-    reference_number: `polar:${order.id}`,
-    description: `Refund via Polar US$${usd(delta)}`,
+    from_account_id: c.balance,
+    reference_number: `${c.key}:${order.id}`,
+    description: `Refund via ${c.label} US$${usd(delta)}`,
   });
   return { recorded: 'refund', creditnote_id: note.creditnote_id, total_jmd: note.total };
 }

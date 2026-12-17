@@ -5,6 +5,8 @@ workers_dev = true
 
 # Non-secret settings. Secrets (set with `wrangler secret put`):
 #   POLAR_WEBHOOK_SECRET, ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, ZOHO_REFRESH_TOKEN
+#   Whop backup checkout (see README): WHOP_WEBHOOK_SECRET, WHOP_API_KEY
+# Whop vars to add when it is set up: ZOHO_WHOP_BALANCE_ACCOUNT_ID, WHOP_PRODUCT_MAP, WHOP_MODE
 [vars]
 POLAR_MODE = "sandbox"
 ZOHO_ORG_ID = "927730462"
