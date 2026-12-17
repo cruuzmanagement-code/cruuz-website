@@ -2,8 +2,10 @@
 
 Run from the repo root:  python3 -I tools/build.py
 Writes plain HTML into the repo root (Cloudflare Pages serves it as-is, no build step).
-Checkout URLs come from tools/checkout.json ({"slug": "https://..."}); products without
-one show a disabled button.
+Checkout links come from tools/checkout.json: one {"slug": "https://..."} map per provider
+("polar", "whop") plus "primary". Buy buttons point at /buy/<slug>; the Pages Function in
+functions/buy/[slug].js reads the same file and sends the buyer to the active provider (see README, "Switching checkout").
+Products without a link show a disabled button.
 """
 import json, os, sys, html, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -14,12 +16,24 @@ CHECKOUT = {}
 _cf = os.path.join(ROOT, "tools", "checkout.json")
 if os.path.exists(_cf):
     CHECKOUT = json.load(open(_cf))
+PROVIDERS = ("polar", "whop")
+LINKS = {k: {s: u for s, u in (CHECKOUT.get(k) or {}).items() if u} for k in PROVIDERS}
+PRIMARY = CHECKOUT.get("primary", "polar")
+assert PRIMARY in PROVIDERS, f"checkout.json primary must be one of {PROVIDERS}"
+# Whop is the backup checkout. Its wording appears on the site only once it has links.
+WHOP = bool(LINKS["whop"])
 PREVIEW_NOTE = CHECKOUT.get("_mode") == "sandbox"
 EMAIL = "info@cruuzmanagement.com"
 SOCIAL = [("Facebook", "https://www.facebook.com/share/19KiCjYfx2/", '<path d="M14 8h3V4h-3c-2.8 0-5 2.2-5 5v2H7v4h2v7h4v-7h3l1-4h-4V9c0-.6.4-1 1-1z" fill="currentColor"/>'),
           ("Instagram", "https://www.instagram.com/cruuz.management/", '<rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.3" fill="currentColor"/>'),
           ("TikTok", "https://www.tiktok.com/@cruuz.management", '<path d="M16 3c.4 2.4 1.9 4 4.5 4.2v3.4c-1.7 0-3.2-.5-4.5-1.4V15a6 6 0 1 1-6-6h.5v3.5H10A2.5 2.5 0 1 0 12.5 15V3z" fill="currentColor"/>'),
           ("YouTube", "https://www.youtube.com/@cruuz.management", '<path d="M22 8.2c-.2-1.6-1-2.7-2.6-2.9C17.2 5 12 5 12 5s-5.2 0-7.4.3C3 5.5 2.2 6.6 2 8.2 1.8 9.5 1.8 12 1.8 12s0 2.5.2 3.8c.2 1.6 1 2.7 2.6 2.9 2.2.3 7.4.3 7.4.3s5.2 0 7.4-.3c1.6-.2 2.4-1.3 2.6-2.9.2-1.3.2-3.8.2-3.8s0-2.5-.2-3.8zM10 15.2V8.8l5.5 3.2z" fill="currentColor"/>')]
+PAY_LINE = ("Payments and delivery are handled by Polar, or by Whop if Polar is unavailable." if WHOP
+            else "Payments and delivery are handled by our reseller, Polar.")
+WHOP_TERMS = ("<p>If Polar's checkout is unavailable, your order may instead be processed by Whop, Inc. (Whop), which takes payment, "
+              "collects any sales tax or VAT due, issues your receipt and delivers your files. Your receipt shows which company processed it, "
+              "and Whop's <a href=\"https://whop.com/tos/\" rel=\"noopener\">terms</a> and <a href=\"https://whop.com/privacy/\" rel=\"noopener\">privacy policy</a> "
+              "then apply to your purchase.</p>" if WHOP else "")
 PORTAL = "https://sandbox.polar.sh/cruuz-management/portal" if CHECKOUT.get("_mode") == "sandbox" else "https://polar.sh/cruuz-management/portal"
 
 
@@ -51,11 +65,15 @@ def bundle_value(b):
     return sum(by_slug(s)["price"] for s in b["items"])
 
 
+def has_checkout(slug):
+    return any(slug in LINKS[k] for k in PROVIDERS)
+
+
 def buy_button(slug, label, cls="btn btn--block"):
-    url = CHECKOUT.get(slug)
-    if url:
-        return f'<a class="{cls}" href="{e(url)}" rel="noopener">{ICON["download"]} {e(label)}</a>'
+    if has_checkout(slug):
+        return f'<a class="{cls}" href="/buy/{e(slug)}" rel="nofollow">{ICON["download"]} {e(label)}</a>'
     return f'<span class="{cls}" role="link" aria-disabled="true">Checkout opening soon</span>'
+
 
 
 def layout(path, title, description, body, og_image="/assets/img/og-default.jpg", jsonld=None, noindex=False, current=None):
@@ -145,7 +163,7 @@ def layout(path, title, description, body, og_image="/assets/img/og-default.jpg"
     </div>
     <div class="footer-bottom">
       <span>&copy; {YEAR} Cruuz Management. All rights reserved.</span>
-      <span>Payments and delivery are handled by our reseller, Polar.</span>
+      <span>{PAY_LINE}</span>
     </div>
   </div>
 </footer>
@@ -250,7 +268,7 @@ def home():
     <div class="section-head"><span class="eyebrow">How it works</span><h2 id="how-h">From checkout to organized in minutes</h2></div>
     <ol class="steps">
       <li><h3>Choose</h3><p>Pick a single tool or save with a bundle. Each page lists exactly what's inside.</p></li>
-      <li><h3>Check out securely</h3><p>Pay by card through Polar, our payment partner. No account needed.</p></li>
+      <li><h3>Check out securely</h3><p>{"Pay by card through our payment partner, Polar or Whop." if WHOP else "Pay by card through Polar, our payment partner."} No account needed.</p></li>
       <li><h3>Download instantly</h3><p>Your files are ready right after payment, and the link is emailed to you too.</p></li>
       <li><h3>Print, type or calculate</h3><p>Print the PDF, fill it in on screen, or enter your numbers in Excel.</p></li>
     </ol>
@@ -338,7 +356,7 @@ def product(p):
       <p class="lead">{e(p['tagline'])}</p>
       <p class="price">{money(p['price'])} <span class="small muted fw400">USD, one-time</span></p>
       {buy_button(p['slug'], 'Buy now and download')}
-      <p class="small muted mt12">Secure checkout by Polar. Instant download, no account needed.</p>
+      <p class="small muted mt12">{"Secure checkout. Instant download, no account needed." if WHOP else "Secure checkout by Polar. Instant download, no account needed."}</p>
       <dl class="specs">
         <dt>Pages</dt><dd>{p['pages']} pages in each PDF edition</dd>
         <dt>Fillable fields</dt><dd>{p['fields']:,}</dd>
@@ -419,8 +437,7 @@ def bundles():
 
 # ---------------- Free sampler ----------------
 def free():
-    url = CHECKOUT.get("free-sampler")
-    btn = (f'<a class="btn" href="{e(url)}" rel="noopener">{ICON["download"]} Get the free sampler</a>' if url
+    btn = (f'<a class="btn" href="/buy/free-sampler" rel="nofollow">{ICON["download"]} Get the free sampler</a>' if has_checkout("free-sampler")
            else '<span class="btn" role="link" aria-disabled="true">Free sampler opening soon</span>')
     body = f"""<section class="page-head"><div class="wrap"><span class="eyebrow">Free resource</span><h1>Free vending business sampler</h1>
 <p class="lead">Try real pages from the collection before you buy. Print them, fill them in, and see if the format works for you.</p></div></section>
@@ -469,7 +486,7 @@ def about():
 
 
 FAQ = [
- ("How do I get my files?", "Right after payment you'll see a download page, and Polar emails you a receipt with a link to your downloads. Save the files to your computer so you always have a copy."),
+ ("How do I get my files?", "Right after payment you'll see a download page, and " + ("the payment company (Polar or Whop)" if WHOP else "Polar") + " emails you a receipt with a link to your downloads. Save the files to your computer so you always have a copy."),
  ("I lost my download. How do I get it again?", "Open the order portal linked on our Contact page and sign in with the email you used at checkout. You can download your files again at any time."),
  ("Do I need an account?", "No. You only need an email address at checkout so we can send your receipt and download link."),
  ("What software do I need?", "For the fillable PDF, use Adobe Acrobat Reader (free) on Windows or Mac. Browser and phone viewers may not save your entries. The printable PDF works with any printer. Workbooks are made for Microsoft Excel and can be uploaded to Google Sheets, where you should check charts after converting."),
@@ -480,7 +497,7 @@ FAQ = [
  ("Will these tell me how much money I'll make?", "No. They help you plan and record your own numbers. Results depend on your locations, products, prices and costs, and we don't guarantee any income."),
  ("Can I share the files with my team or resell them?", "You can use them in your own vending business, including with your employees. You can't resell, share publicly or redistribute them. See the product licence for details."),
  ("What if a file doesn't work?", "Email us with your order details. We'll fix the problem or send a replacement, and if we can't, we'll refund you. See our refund policy."),
- ("Who handles payment?", "Polar (polar.sh) is our online reseller and merchant of record. It processes your payment securely, handles sales tax or VAT where it applies, and delivers your files. We never see your card details."),
+ ("Who handles payment?", "Polar (polar.sh) is our online reseller and merchant of record. It processes your payment securely, handles sales tax or VAT where it applies, and delivers your files." + (" If Polar is unavailable, checkout is run by Whop (whop.com) instead, which processes your payment, collects any sales tax or VAT due and delivers your files. Your receipt shows which one you paid." if WHOP else "") + " We never see your card details."),
  ("Can I upgrade from a single product to a bundle?", "Contact us with your order details and we'll help you upgrade."),
 ]
 
@@ -507,7 +524,7 @@ def contact():
       <li><a href="/faq/">How do I download my files?</a></li>
       <li><a href="/faq/">Which software opens the fillable PDF?</a></li>
       <li><a href="/legal/refunds/">Refund policy</a></li>
-      <li>Lost your download? <a href="{PORTAL}" rel="noopener">Open your order portal</a> and sign in with your checkout email, or search your inbox for the Polar receipt.</li>
+      <li>Lost your download? <a href="{PORTAL}" rel="noopener">Open your order portal</a> and sign in with your checkout email, or search your inbox for the Polar receipt.{' If your receipt came from Whop, <a href="https://whop.com/" rel="noopener">sign in at whop.com</a> with your checkout email to download again.' if WHOP else ''}</li>
     </ul></div>
 </div>
   <div class="feature mt32"><h2 class="fs-15">Follow along</h2><p>Free vending tips, product demos and updates.</p>{social_links("social social--light")}</div>
@@ -525,7 +542,7 @@ def legal_pages():
     legal("terms", "Terms of sale", "Terms that apply when you buy digital products from Cruuz Management.", f"""
 <p>These terms apply when you buy a digital product from Cruuz Management ("we", "us") through cruuzmanagement.com.</p>
 <h2>Who sells to you</h2>
-<p>Our order process is conducted by our online reseller and merchant of record, Polar Software, Inc. (Polar). Polar processes payments, handles applicable sales tax or VAT, issues your receipt and delivers your files. Polar's own <a href="https://polar.sh/legal/checkout-buyer-terms" rel="noopener">buyer terms</a> and <a href="https://polar.sh/legal/privacy" rel="noopener">privacy policy</a> also apply to your purchase.</p>
+<p>Our order process is conducted by our online reseller and merchant of record, Polar Software, Inc. (Polar). Polar processes payments, handles applicable sales tax or VAT, issues your receipt and delivers your files. Polar's own <a href="https://polar.sh/legal/checkout-buyer-terms" rel="noopener">buyer terms</a> and <a href="https://polar.sh/legal/privacy" rel="noopener">privacy policy</a> also apply to your purchase.</p>{WHOP_TERMS}
 <h2>What you buy</h2>
 <p>You buy a licence to download and use digital files, described on each product page. Prices are shown in US dollars. Taxes may be added at checkout depending on where you live. Nothing physical is shipped.</p>
 <h2>Delivery</h2>
@@ -551,7 +568,7 @@ def legal_pages():
 </ul>
 <p>Contact us within <b>14 days</b> of purchase. We'll first try to fix the problem or send a corrected file. If we can't, we'll refund you in full.</p>
 <h2>How to ask</h2>
-<p>Email <a href="mailto:{EMAIL}">{EMAIL}</a> with the email address used at checkout, the product name and a short description of the problem (a screenshot helps). Approved refunds are issued through Polar to your original payment method. Your bank may take 5 to 10 business days to show it.</p>
+<p>Email <a href="mailto:{EMAIL}">{EMAIL}</a> with the email address used at checkout, the product name and a short description of the problem (a screenshot helps). Approved refunds are issued through {"the company that processed your payment (Polar or Whop)" if WHOP else "Polar"} to your original payment method. Your bank may take 5 to 10 business days to show it.</p>
 <p>In rare cases, Polar may issue a refund directly to prevent a payment dispute or chargeback.</p>
 <h2>Your legal rights</h2>
 <p>This policy doesn't affect any rights you have under the consumer laws of your country.</p>""")
@@ -579,8 +596,8 @@ def legal_pages():
 <p>This policy explains what personal information we collect through cruuzmanagement.com and how we use it. We keep it to the minimum needed to sell and support our products.</p>
 <h2>Information we receive</h2>
 <ul>
-<li><b>Purchases.</b> Checkout is run by Polar. Polar collects your name, email, billing country and payment details. We receive your name, email, country and order details so we can support your order. We never receive your full card details.</li>
-<li><b>Free sampler.</b> If you claim the free sampler, Polar collects your email address so the download can be sent to you.</li>
+<li><b>Purchases.</b> Checkout is run by Polar{", or by Whop if Polar is unavailable" if WHOP else ""}. {"Whichever runs your checkout" if WHOP else "Polar"} collects your name, email, billing country and payment details. We receive your name, email, country and order details so we can support your order. We never receive your full card details.</li>
+<li><b>Free sampler.</b> If you claim the free sampler, {"the checkout provider" if WHOP else "Polar"} collects your email address so the download can be sent to you.</li>
 <li><b>Emails you send us.</b> We keep your messages so we can reply and keep a record of support.</li>
 <li><b>Website analytics.</b> We use Cloudflare Web Analytics, which counts page views without cookies and without tracking you across sites.</li>
 </ul>
@@ -592,13 +609,13 @@ def legal_pages():
 </ul>
 <p>We don't sell your personal information.</p>
 <h2>Who we share it with</h2>
-<p>Service providers that help us run the business: Polar (payments and delivery), Cloudflare (website hosting, analytics and the small service that records orders and sends opted-in tips emails), Zoho (business email and accounting). Each processes data only to provide its service to us.</p>
+<p>Service providers that help us run the business: Polar (payments and delivery),{" Whop (backup payments and delivery)," if WHOP else ""} Cloudflare (website hosting, analytics and the small service that records orders and sends opted-in tips emails), Zoho (business email and accounting). Each processes data only to provide its service to us.</p>
 <h2>How long we keep it</h2>
 <p>Order records are kept for as long as tax and accounting rules require (usually up to 7 years). Support emails are kept for up to 3 years after our last contact with you.</p>
 <h2>Your choices and rights</h2>
 <p>You can ask to see, correct or delete the personal information we hold about you, or object to its use, by emailing <a href="mailto:{EMAIL}">{EMAIL}</a>. Depending on where you live, laws such as Jamaica's Data Protection Act, the GDPR or US state laws may give you additional rights. We'll respond within 30 days.</p>
 <h2>Security</h2>
-<p>Payments are handled by Polar on secure, PCI-compliant infrastructure. Our site is served over HTTPS.</p>
+<p>Payments are handled by {"Polar or Whop" if WHOP else "Polar"} on secure, PCI-compliant infrastructure. Our site is served over HTTPS.</p>
 <h2>Changes and contact</h2>
 <p>We'll update this page if our practices change. Questions: <a href="mailto:{EMAIL}">{EMAIL}</a>.</p>""")
 
