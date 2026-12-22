@@ -1,0 +1,32 @@
+# Live (production) settings, ready to swap in at go-live. Not deployed yet.
+name = "polar-zoho-sync"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Non-secret settings. Secrets (set with `wrangler secret put`):
+#   POLAR_WEBHOOK_SECRET, ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, ZOHO_REFRESH_TOKEN
+[vars]
+POLAR_MODE = "production"
+ZOHO_ORG_ID = "927730462"
+ZOHO_API_DOMAIN = "www.zohoapis.com"
+ZOHO_ACCOUNTS_DOMAIN = "accounts.zoho.com"
+ZOHO_CUSTOMER_ID = "244571000000132001"
+ZOHO_POLAR_BALANCE_ACCOUNT_ID = "244571000000127004"
+ZOHO_FEE_ACCOUNT_ID = "244571000000130002"
+PRODUCT_MAP = '{"3ba5afca-e956-4e29-a7be-7d15549e904c":"244571000000134001","4def0fca-2381-45ea-a748-e45c0792a648":"244571000000135001","0ef1750d-7a1b-4aab-a8c5-086cbccb619d":"244571000000136001","f9812d49-cf97-4be1-9b77-1d9f774d5435":"244571000000137001","b81ea4fc-a7d8-4660-8b96-0647e505c183":"244571000000138001","4dc318f8-7aab-4fe5-a783-3b79ae94f187":"244571000000139001","2b144787-57be-4565-8049-1a80ca551bc1":"244571000000135010","e9fef0d3-6be1-4d27-99bb-4ca268391186":"244571000000139010","752d6245-8a54-4f53-9443-35e5f8ac8059":"244571000000140001","0e6378ff-7951-48eb-9b3e-69d887d65c2c":"244571000000141001","7c2fa675-0550-47af-b051-79e2735b7f57":"244571000000142001","5a7fc8b7-9b10-4f9d-8666-73fd5d550744":"244571000000136010","08edea91-e8b4-4bc7-bef3-b1c9f3ad07f8":"244571000000143001"}'
+NURTURE_ENABLED = "true"
+NURTURE_FROM = "Cruuz Management <info@cruuzmanagement.com>"
+NURTURE_CODE = "LAUNCH20"
+NURTURE_CODE_ENDS = "2027-02-01T05:00:00Z"
+NURTURE_CODE_ENDS_LABEL = "31 January 2027"
+PORTAL_URL = "https://polar.sh/cruuz-management/portal"
+SLUG_BY_PRODUCT = '{"3ba5afca-e956-4e29-a7be-7d15549e904c":"starter-operations-kit","4def0fca-2381-45ea-a748-e45c0792a648":"location-pitch-kit","0ef1750d-7a1b-4aab-a8c5-086cbccb619d":"location-prospect-tracker","f9812d49-cf97-4be1-9b77-1d9f774d5435":"profit-calculator","b81ea4fc-a7d8-4660-8b96-0647e505c183":"startup-cost-calculator","4dc318f8-7aab-4fe5-a783-3b79ae94f187":"restock-log-book","2b144787-57be-4565-8049-1a80ca551bc1":"route-planner","e9fef0d3-6be1-4d27-99bb-4ca268391186":"maintenance-log","752d6245-8a54-4f53-9443-35e5f8ac8059":"cash-collection-log","0e6378ff-7951-48eb-9b3e-69d887d65c2c":"launch-bundle","7c2fa675-0550-47af-b051-79e2735b7f57":"operations-bundle","5a7fc8b7-9b10-4f9d-8666-73fd5d550744":"money-bundle","08edea91-e8b4-4bc7-bef3-b1c9f3ad07f8":"complete-collection","c64cd76f-110c-4d44-bef1-1a5548b581a1":"free-sampler"}'
+WORKER_ORIGIN = "https://polar-zoho-sync.cruuzmanagement.workers.dev"
+
+[triggers]
+crons = ["0 * * * *"]
+
+[[kv_namespaces]]
+binding = "SYNC_KV"
+id = "6a08a6e48b764e948d2da8f829130420"
