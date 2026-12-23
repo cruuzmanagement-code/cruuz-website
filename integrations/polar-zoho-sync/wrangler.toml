@@ -7,6 +7,8 @@ workers_dev = true
 #   POLAR_WEBHOOK_SECRET, ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, ZOHO_REFRESH_TOKEN
 [vars]
 POLAR_MODE = "production"
+# Shown in the tips email footer. Replace with a full postal address (a PO box is fine) when you have one.
+MAIL_POSTAL_ADDRESS = "Cruuz Management, Jamaica"
 ZOHO_ORG_ID = "927730462"
 ZOHO_API_DOMAIN = "www.zohoapis.com"
 ZOHO_ACCOUNTS_DOMAIN = "accounts.zoho.com"
