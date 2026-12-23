@@ -68,7 +68,7 @@ def layout(path, title, description, body, og_image="/assets/img/og-default.jpg"
             ld += f'<script type="application/ld+json">{json.dumps(block, separators=(",", ":"))}</script>\n'
     banner = ('<div class="banner">Preview site. Checkout runs in test mode and no real payments are taken.</div>'
               if PREVIEW_NOTE else "")
-    full_title = title if title.endswith("Cruuz Management") else f"{title} | Cruuz Management"
+    full_title = title if "Cruuz Management" in title else f"{title} | Cruuz Management"
     return f"""<!doctype html>
 <html lang="en">
 <head>
